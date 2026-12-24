@@ -92,6 +92,8 @@ Measured on a synthetic 4-class shape benchmark (`circles`, `rings`, `horizontal
 
 ---
 
+> **Benchmark scope:** the four labels are procedurally generated geometric shapes, not a representative real-world image dataset. The reported 100% validation accuracy applies only to this synthetic task. The memory comparisons are environment- and baseline-dependent; publish the benchmark script, hardware/software versions, repeated measurements and raw results before treating the percentages as independently reproducible claims.
+
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -187,3 +189,9 @@ This project was developed at **Delhi Technological University (DTU)** for the s
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
+
+## Reproducibility and intended use
+
+The included dataset generator renders circles, rings and bar patterns in code. It is useful for validating the feature pipeline, MLP implementation, gradient calculations and serving path, but it does not establish generalization to natural images. Do not describe the current accuracy as real-world image-classification performance. For a stronger research result, add a documented external dataset, fixed train/validation/test splits, per-class metrics, repeated-seed variance and a reproducible memory benchmark with matched baseline settings.
+
+The Flask endpoint accepts uploaded images for inference. Keep this demo local or behind an authenticated, rate-limited deployment; do not expose it as a public inference service without request throttling, operational monitoring and a privacy/retention policy.

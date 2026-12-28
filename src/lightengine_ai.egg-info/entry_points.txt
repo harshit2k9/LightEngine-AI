@@ -1,0 +1,2 @@
+[console_scripts]
+lightengine = lightengine.cli:main

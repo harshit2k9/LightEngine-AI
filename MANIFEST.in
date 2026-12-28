@@ -1,0 +1,5 @@
+include LICENSE.md README.md CHANGELOG.md
+recursive-include src/lightengine/models *.npz *.json
+recursive-include src/lightengine/templates *.html
+recursive-include src/lightengine/static *.js *.css
+include src/lightengine/py.typed

@@ -41,8 +41,58 @@ def decode_image(data: bytes, size: int = 64) -> np.ndarray:
     return resize_bilinear(arr, (size, size))
 
 
+def decode_pil(im, size: int = 64) -> np.ndarray:
+    """Pillow image -> (size, size, 3) float32 in [0,1].
+
+    Applies the same centre crop, resolution cap and bilinear resize as
+    `decode_image`.
+    """
+    if not _HAS_PIL:
+        raise RuntimeError("Pillow is required to decode PIL images.")
+    im = im.convert("RGB")
+    side = min(im.width, im.height)
+    left = (im.width - side) // 2
+    top = (im.height - side) // 2
+    im = im.crop((left, top, left + side, top + side))
+    im.thumbnail((512, 512))
+    arr = np.asarray(im, dtype=np.float32) / 255.0
+    return resize_bilinear(arr, (size, size))
+
+
+def prepare_array(arr, size: int = 64) -> np.ndarray:
+    """Validate a numpy image and convert it to (size, size, 3) float32 in [0,1].
+
+    Accepts grayscale (H, W) or RGB/RGBA (H, W, C) arrays, integer dtypes
+    (0-255) or float dtypes (expected in [0, 1] or 0-255 if values exceed 1).
+    """
+    arr = np.asarray(arr)
+    if arr.ndim == 2:
+        arr = np.repeat(arr[..., None], 3, axis=-1)
+    if arr.ndim != 3 or arr.shape[2] not in (3, 4):
+        raise ValueError(f"expected an image array (H,W) or (H,W,3/4), got {arr.shape}")
+    arr = arr[..., :3]
+    if arr.dtype == np.uint8:
+        arr = arr.astype(np.float32) / 255.0
+    else:
+        arr = arr.astype(np.float32)
+        if not np.isfinite(arr).all():
+            raise ValueError("image array contains NaN or infinite values")
+        if arr.max(initial=0.0) > 1.0:
+            arr = arr / 255.0
+    arr = np.clip(arr, 0.0, 1.0)
+    h, w = arr.shape[:2]
+    if h == 0 or w == 0:
+        raise ValueError("image array is empty")
+    side = min(h, w)
+    top, left = (h - side) // 2, (w - side) // 2
+    arr = arr[top:top + side, left:left + side]
+    return resize_bilinear(np.ascontiguousarray(arr), (size, size))
+
+
 def encode_png(arr: np.ndarray) -> bytes:
     """Float (H,W,C) in [0,1] -> PNG bytes (for returning previews to the UI)."""
+    if not _HAS_PIL:
+        raise RuntimeError("Pillow is required to encode PNG previews.")
     u8 = (np.clip(arr, 0, 1) * 255).astype(np.uint8)
     buf = io.BytesIO()
     Image.fromarray(u8).save(buf, format="PNG", optimize=True)

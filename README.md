@@ -1,8 +1,9 @@
 # Light Engine AI: Low-Memory Image Classification System
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
 [![Framework: Pure NumPy](https://img.shields.io/badge/Framework-Pure%20NumPy-orange.svg)](https://numpy.org/)
+[![PyPI](https://img.shields.io/badge/PyPI-lightengine--ai-blue.svg)](https://pypi.org/project/lightengine-ai/)
 
 An end-to-end, framework-free machine learning pipeline constructed completely from scratch using pure **NumPy**. By eliminating heavy ML runtimes like TensorFlow and OpenCV, **Light Engine AI** achieves a **~91–95% memory footprint reduction** (~52 MB peak RSS vs. ~600 MB standard baseline) while delivering high-accuracy classification and full model telemetry through an interactive web dashboard.
 
@@ -19,6 +20,101 @@ Developed as a B.Tech project at **Delhi Technological University (DTU)** under 
 - **Test-Time Augmentation (TTA):** Robustness evaluation through multi-view ensemble consensus over 7 rotated and flipped variations.
 - **Low-Memory Serving:** Lightweight Flask REST API with a peak process RSS of ~52 MB and a steady-state per-image working set of ~53 KB.
 - **Interactive UI Dashboard:** Built-in web dashboard displaying real-time predictions, probability distribution charts, model parameters, precision/recall metrics, and confusion matrices.
+- **Python API & CLI:** Install the package and call `ImageClassifier` from Python or use the `lightengine` command for prediction, training and serving.
+- **Works Out of the Box:** Pre-trained model artefacts ship inside the installed package.
+
+---
+
+## 📦 Installation
+
+Install from PyPI:
+
+```bash
+pip install lightengine-ai            # core library and CLI
+pip install "lightengine-ai[web]"     # + Flask web dashboard
+pip install "lightengine-ai[all]"     # same as [web]
+```
+
+Requirements: Python 3.9+ and NumPy. Pillow is installed with the core package for image decoding.
+
+For local development from a clone:
+
+```bash
+git clone https://github.com/harshit2k9/LightEngine-AI.git
+cd LightEngine-AI
+pip install -e ".[web,test]"
+```
+
+Model artefacts are looked up in this order:
+
+1. An explicit `model_dir` argument (or `--model-dir` on the CLI).
+2. The `LIGHTENGINE_MODEL_DIR` environment variable.
+3. The per-user cache directory (`~/.cache/lightengine` on Linux, `~/Library/Caches/lightengine` on macOS, `%LOCALAPPDATA%\lightengine` on Windows).
+4. The pre-trained artefacts bundled with the package.
+
+---
+
+## 🚀 Quick Start
+
+### Python API
+
+```python
+from lightengine import ImageClassifier
+
+clf = ImageClassifier()
+result = clf.predict("circle.png")
+
+print(result["prediction"], result["confidence"])
+print(result["probabilities"])
+print(result["tta"])            # 7-view test-time augmentation consensus
+```
+
+`predict` accepts a file path, raw `bytes`, a binary file object, a Pillow image or a NumPy array. `predict_batch([...])` classifies several images. Use `use_tta=False` and `include_thumbnail=False` for faster, smaller results.
+
+Classify raw bytes without creating an object:
+
+```python
+from lightengine import classify_bytes
+
+data = open("circle.png", "rb").read()
+res = classify_bytes(data)
+```
+
+### Command Line Interface
+
+```bash
+lightengine info                              # model details
+lightengine predict circle.png                # one image
+lightengine predict a.png b.png --json        # batch, JSON output
+lightengine predict circle.png --no-tta       # skip TTA (faster)
+lightengine serve --host 0.0.0.0 --port 5000  # web dashboard (needs [web])
+lightengine train --per-class 400 --output ./my-model
+python -m lightengine info                    # module form also works
+```
+
+### Web Dashboard
+
+```bash
+lightengine serve
+# open http://localhost:5000
+```
+
+For production use, run the WSGI entry point with a server such as gunicorn:
+
+```bash
+pip install gunicorn
+gunicorn -w 1 -b 127.0.0.1:5000 "lightengine.webapp:app"
+```
+
+API endpoints:
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/` | Dashboard UI |
+| `POST` | `/api/predict` | Classify one uploaded image (`file` field) |
+| `POST` | `/api/predict/batch` | Classify several uploaded images (`files` field) |
+| `GET` | `/api/metrics` | Training metrics and history |
+| `GET` | `/api/health` | Liveness, version and model info |
 
 ---
 
@@ -94,85 +190,64 @@ Measured on a synthetic 4-class shape benchmark (`circles`, `rings`, `horizontal
 
 > **Benchmark scope:** the four labels are procedurally generated geometric shapes, not a representative real-world image dataset. The reported 100% validation accuracy applies only to this synthetic task. The memory comparisons are environment- and baseline-dependent; publish the benchmark script, hardware/software versions, repeated measurements and raw results before treating the percentages as independently reproducible claims.
 
-## 🚀 Getting Started
+## 🧪 Testing & Development
 
-### Prerequisites
-
-Python 3.8 or higher installed on your machine.
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/harshit2k9/LightEngine-AI.git
-   cd LightEngine-AI
-   ```
-
-2. Install the lightweight dependencies (~51 MB total):
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-### Running the Application
-
-1. **Train Model & Generate Artifacts (Optional):**
-   ```bash
-   python classifier/dataset.py
-   ```
-
-2. **Run Test Suite:**
-   ```bash
-   python test_classifier.py
-   ```
-
-3. **Launch Web Server:**
-   ```bash
-   python app.py
-   ```
-
-4. Open your browser and navigate to `http://localhost:5000`.
-
----
-
-## 🧪 Testing & Validation
-
-The project includes an automated test suite (`test_classifier.py`) covering:
-- Feature vector dimensionality and finite checks
-- Bilinear interpolation matrix alignment
-- Softmax probability normalisation
-- Numerical gradient checking against finite differences
-- End-to-end API request/response cycles and error handling
-
-Run all tests via:
 ```bash
-python -m pytest test_classifier.py -q
+pip install -e ".[web,test,dev]"
+python -m pytest -q
 ```
 
----
+The test suite covers:
+- Feature vector dimensionality and finite checks
+- Bilinear resize alignment
+- Softmax probability normalisation
+- Numerical gradient checking against finite differences
+- Training convergence, persistence and bundled artefacts
+- Public Python API (paths, bytes, file objects, Pillow images, NumPy arrays, batches)
+- CLI commands (`predict`, `info`)
+- Flask API single/batch prediction and error handling
+
+Build and validate the distribution locally:
+
+```bash
+python -m build
+python -m twine check dist/*
+pip install dist/lightengine_ai-*.whl
+```
 
 ## 📜 Repository Layout
 
 ```text
 LightEngine-AI/
-├── app.py                   # Flask server, API endpoints, TTA orchestration
-├── classifier/
-│   ├── __init__.py          # Package initializer
-│   ├── imageio.py           # Stream decoding & bilinear resize (pure NumPy)
-│   ├── features.py          # 19 signal processing feature extraction families
-│   ├── model.py             # Custom MLP, backpropagation, Adam, gradient check
-│   └── dataset.py           # Procedural rendering, scaling & persistence
-├── models/
-│   ├── model.npz            # Compressed model weights and scaler
-│   └── meta.json            # Architecture parameters, training history & metrics
-├── templates/
-│   └── index.html           # Web application dashboard UI
-├── static/
-│   ├── app.js               # Dashboard interaction, metrics renderer & sparkline
-│   └── style.css            # Dark mode UI styles
-├── test_classifier.py       # End-to-end test suite
-├── requirements.txt         # Minimal project dependencies
-└── README.md                # Project documentation
+├── pyproject.toml               # Package metadata, deps, entry points
+├── CHANGELOG.md
+├── MANIFEST.in
+├── src/lightengine/
+│   ├── __init__.py              # Public API exports
+│   ├── _version.py              # Package version
+│   ├── py.typed                 # PEP 561 marker
+│   ├── engine.py                # ImageClassifier high-level API
+│   ├── cli.py                   # `lightengine` command line tool
+│   ├── webapp.py                # Flask app factory and routes
+│   ├── imageio.py               # Stream decoding & bilinear resize (NumPy)
+│   ├── features.py              # 19 signal processing feature families
+│   ├── model.py                 # Custom MLP, backpropagation, Adam, grad check
+│   ├── dataset.py               # Procedural rendering, scaling & persistence
+│   ├── models/                  # Bundled model.npz and meta.json
+│   ├── templates/index.html     # Dashboard UI
+│   └── static/                  # Dashboard JS and CSS
+├── tests/test_classifier.py     # Test suite
+└── .github/workflows/           # Tests, build check and PyPI publishing
 ```
+
+## 📤 Releasing to PyPI
+
+1. Update the version in `src/lightengine/_version.py` and `CHANGELOG.md`.
+2. Run `python -m build && python -m twine check dist/*`.
+3. Create a GitHub release (tag `vX.Y.Z`). The `publish.yml` workflow builds the sdist and wheel and uploads them with PyPI trusted publishing.
+4. One-time setup: add this repository as a trusted publisher in the PyPI project settings (workflow file `publish.yml`, environment `pypi`).
+
+Manual upload is also possible with `python -m twine upload dist/*` using a PyPI API token.
 
 ---
 

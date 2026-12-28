@@ -16,12 +16,13 @@ model plus feature scaler and metadata are persisted to `models/model.npz`.
 
 import json
 import os
+import sys
 import time
 
 import numpy as np
 
-from classifier import features as F
-from classifier import model as M
+from . import features as F
+from . import model as M
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +142,50 @@ def stratified_split(X, y, val_frac=0.2, seed=0):
 # ---------------------------------------------------------------------------
 # persistence
 # ---------------------------------------------------------------------------
-MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models")
+def bundled_model_dir() -> str:
+    """Directory of the model artefacts shipped inside the package."""
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+
+
+def user_model_dir() -> str:
+    """Writable per-user cache directory used for newly trained models."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    elif sys.platform == "darwin":
+        base = os.path.join(os.path.expanduser("~"), "Library", "Caches")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+            os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "lightengine")
+
+
+def env_model_dir():
+    """Model directory from the LIGHTENGINE_MODEL_DIR environment variable."""
+    value = os.environ.get("LIGHTENGINE_MODEL_DIR", "").strip()
+    return os.path.expanduser(value) if value else None
+
+
+def resolve_model_dir(model_dir=None) -> str:
+    """Directory where `train_and_save` writes artefacts."""
+    if model_dir:
+        return os.fspath(model_dir)
+    return env_model_dir() or user_model_dir()
+
+
+def candidate_model_dirs(model_dir=None):
+    """Directories searched by `load_artifacts`, highest priority first."""
+    if model_dir:
+        return [os.fspath(model_dir)]
+    dirs = []
+    env = env_model_dir()
+    if env:
+        dirs.append(env)
+    dirs.extend([user_model_dir(), bundled_model_dir()])
+    return dirs
+
+
+# Backwards-compatible module constants (the bundled artefacts).
+MODEL_DIR = bundled_model_dir()
 MODEL_PATH = os.path.join(MODEL_DIR, "model.npz")
 META_PATH = os.path.join(MODEL_DIR, "meta.json")
 
@@ -169,7 +213,16 @@ class Scaler:
         return self
 
 
-def train_and_save(per_class=400, hidden=192, depth=2, epochs=120, verbose=True):
+def train_and_save(per_class=400, hidden=192, depth=2, epochs=120, verbose=True,
+                   model_dir=None):
+    """Train a model and write `model.npz` + `meta.json` to `model_dir`.
+
+    `model_dir` defaults to $LIGHTENGINE_MODEL_DIR, then the user cache
+    directory, so installed packages never write into read-only site-packages.
+    """
+    target_dir = resolve_model_dir(model_dir)
+    model_path = os.path.join(target_dir, "model.npz")
+    meta_path = os.path.join(target_dir, "meta.json")
     t0 = time.time()
     X, y, _ = build_dataset(per_class=per_class)
     tr, va = stratified_split(X, y)
@@ -186,11 +239,11 @@ def train_and_save(per_class=400, hidden=192, depth=2, epochs=120, verbose=True)
     rep = M.classification_report(cm)
     gerr = M.gradient_check(net, Xtr[:16], M.one_hot(y[tr][:16], len(CLASSES)))
 
-    os.makedirs(MODEL_DIR, exist_ok=True)
+    os.makedirs(target_dir, exist_ok=True)
     data = {f"W{i}": w for i, w in enumerate(net.Ws)}
     data.update({f"b{i}": b for i, b in enumerate(net.bs)})
     data["sc_mu"], data["sc_sd"] = sc.mu, sc.sd
-    np.savez_compressed(MODEL_PATH, **data)
+    np.savez_compressed(model_path, **data)
 
     meta = {
         "classes": CLASSES,
@@ -206,20 +259,38 @@ def train_and_save(per_class=400, hidden=192, depth=2, epochs=120, verbose=True)
         "confusion_matrix": cm.tolist(),
         "gradient_check_max_rel_err": gerr,
     }
-    with open(META_PATH, "w") as f:
+    with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=2)
     return meta
 
 
-def load_artifacts():
-    """Return (model, scaler, meta) ready for inference."""
-    if not (os.path.exists(MODEL_PATH) and os.path.exists(META_PATH)):
-        train_and_save(verbose=False)
-    with open(META_PATH) as f:
+def _has_artifacts(directory):
+    return (os.path.isfile(os.path.join(directory, "model.npz"))
+            and os.path.isfile(os.path.join(directory, "meta.json")))
+
+
+def load_artifacts(model_dir=None):
+    """Return (model, scaler, meta) ready for inference.
+
+    Searches an explicit `model_dir`, then $LIGHTENGINE_MODEL_DIR, then the
+    user cache directory, then the artefacts bundled with the package. If no
+    artefacts exist in any of these, a model is trained and cached.
+    """
+    directory = None
+    for candidate in candidate_model_dirs(model_dir):
+        if _has_artifacts(candidate):
+            directory = candidate
+            break
+    if directory is None:
+        directory = resolve_model_dir(model_dir)
+        train_and_save(verbose=False, model_dir=directory)
+    model_path = os.path.join(directory, "model.npz")
+    meta_path = os.path.join(directory, "meta.json")
+    with open(meta_path, encoding="utf-8") as f:
         meta = json.load(f)
     # backward compatibility: older artefacts stored a single-hidden-layer net
     depth = meta.get("depth", 1)
-    z = np.load(MODEL_PATH)
+    z = np.load(model_path)
     if "W0" in z.files:
         net = M.MLP(meta["feature_dim"], meta["hidden"], len(meta["classes"]),
                     depth=depth)
@@ -236,6 +307,6 @@ def load_artifacts():
     return net, sc, meta
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     meta = train_and_save(verbose=True)
     print(json.dumps({k: v for k, v in meta.items() if k != "history"}, indent=2))

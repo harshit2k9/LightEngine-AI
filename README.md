@@ -7,8 +7,6 @@
 
 An end-to-end, framework-free machine learning pipeline constructed completely from scratch using pure **NumPy**. By eliminating heavy ML runtimes like TensorFlow and OpenCV, **Light Engine AI** achieves a **~91–95% memory footprint reduction** (~52 MB peak RSS vs. ~600 MB standard baseline) while delivering high-accuracy classification and full model telemetry through an interactive web dashboard.
 
-Developed as a B.Tech project at **Delhi Technological University (DTU)** under the supervision of **Prof. Sangita Kansal** and **Ms. Anju Kansal**.
-
 ---
 
 ## 🔑 Key Features
@@ -248,16 +246,6 @@ LightEngine-AI/
 4. One-time setup: add this repository as a trusted publisher in the PyPI project settings (workflow file `publish.yml`, environment `pypi`).
 
 Manual upload is also possible with `python -m twine upload dist/*` using a PyPI API token.
-
----
-
-## 🎓 Academic Credit & Citation
-
-This project was developed at **Delhi Technological University (DTU)** for the subject *MC103: Python Programming* in partial fulfillment for the degree of **B.Tech in Mathematics & Computing**.
-
-- **Author:** Harshit Kumar (26/B05/011)
-- **Department:** Department of Applied Mathematics, Delhi Technological University
-- **Supervisors:** Prof. Sangita Kansal & Ms. Anju Kansal
 
 ---
 

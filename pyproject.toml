@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lightengine-ai"
+dynamic = ["version"]
+description = "Low-memory image classification with a from-scratch NumPy MLP and web dashboard."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE.md"]
+authors = [
+  { name = "Harshit Kumar" },
+]
+keywords = [
+  "machine-learning",
+  "image-classification",
+  "numpy",
+  "mlp",
+  "computer-vision",
+  "lightweight",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+  "Typing :: Typed",
+]
+dependencies = [
+  "numpy>=1.24",
+  "Pillow>=9.0",
+]
+
+[project.optional-dependencies]
+web = ["Flask>=3.0"]
+test = ["pytest>=7.4"]
+dev = [
+  "pytest>=7.4",
+  "build>=1.0",
+  "twine>=4.0",
+  "ruff>=0.4",
+]
+all = ["Flask>=3.0"]
+
+[project.urls]
+Homepage = "https://github.com/harshit2k9/LightEngine-AI"
+Repository = "https://github.com/harshit2k9/LightEngine-AI"
+Issues = "https://github.com/harshit2k9/LightEngine-AI/issues"
+Changelog = "https://github.com/harshit2k9/LightEngine-AI/blob/main/CHANGELOG.md"
+
+[project.scripts]
+lightengine = "lightengine.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "lightengine._version.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lightengine = [
+  "py.typed",
+  "models/*.npz",
+  "models/*.json",
+  "templates/*.html",
+  "static/*.js",
+  "static/*.css",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
